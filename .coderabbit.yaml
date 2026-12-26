@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - main
+  path_instructions:
+    - path: "index.html"
+      instructions: >-
+        Review semantic structure and accessibility: labels, keyboard use,
+        focus handling and ARIA.
+    - path: "style.css"
+      instructions: >-
+        Review responsiveness from 320px upwards, colour contrast in both
+        themes, focus visibility and maintainability.
+    - path: "script.js"
+      instructions: >-
+        Review for bugs, unsafe DOM insertion, localStorage error handling,
+        performance and maintainability. The project uses vanilla JavaScript
+        with no dependencies or build step.
