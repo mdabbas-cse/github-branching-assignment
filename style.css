@@ -10,6 +10,7 @@
   --on-primary: #ffffff;
   --success: #1a7544;
   --danger: #b42828;
+  --warning: #855000;
   --radius: 12px;
 }
 
@@ -25,6 +26,7 @@
   --on-primary: #11151f;
   --success: #6fd49c;
   --danger: #ff9c9c;
+  --warning: #f3c063;
 }
 
 * {
@@ -209,7 +211,8 @@ select {
   font-weight: 600;
 }
 
-.field input {
+.field input,
+.field select {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
@@ -283,6 +286,27 @@ select {
   text-decoration: line-through;
 }
 
+.badge {
+  flex: none;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.badge--high {
+  color: var(--danger);
+}
+
+.badge--medium {
+  color: var(--warning);
+}
+
+.badge--low {
+  color: var(--success);
+}
+
 .empty-state {
   padding: 2rem 1rem;
   color: var(--muted);
@@ -317,5 +341,23 @@ select {
 
   .summary__card dd {
     font-size: 1.5rem;
+  }
+
+  .field,
+  .task-form .button {
+    width: 100%;
+  }
+
+  .task {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .task__label {
+    flex-basis: 100%;
+  }
+
+  .task .badge {
+    margin-left: 2rem;
   }
 }

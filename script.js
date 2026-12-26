@@ -3,6 +3,14 @@
 const TASKS_KEY = 'task-dashboard.tasks';
 const THEME_KEY = 'task-dashboard.theme';
 
+// Lower rank sorts first.
+const PRIORITIES = new Map([
+  ['high', { label: 'High priority', rank: 0 }],
+  ['medium', { label: 'Medium priority', rank: 1 }],
+  ['low', { label: 'Low priority', rank: 2 }],
+]);
+const DEFAULT_PRIORITY = 'medium';
+
 const elements = {
   themeToggle: document.querySelector('#theme-toggle'),
   totalCount: document.querySelector('#total-count'),
@@ -10,6 +18,7 @@ const elements = {
   completedCount: document.querySelector('#completed-count'),
   form: document.querySelector('#task-form'),
   titleInput: document.querySelector('#task-title'),
+  priorityInput: document.querySelector('#task-priority'),
   search: document.querySelector('#search'),
   filters: document.querySelector('#filters'),
   tasksHeading: document.querySelector('#tasks-heading'),
@@ -55,10 +64,15 @@ function isValidTask(task) {
   );
 }
 
+/* Tasks saved before priorities existed fall back to the default priority. */
+function normalizeTask(task) {
+  return PRIORITIES.has(task.priority) ? task : { ...task, priority: DEFAULT_PRIORITY };
+}
+
 function loadTasks() {
   try {
     const stored = JSON.parse(readStorage(TASKS_KEY));
-    return Array.isArray(stored) ? stored.filter(isValidTask) : [];
+    return Array.isArray(stored) ? stored.filter(isValidTask).map(normalizeTask) : [];
   } catch {
     return [];
   }
@@ -79,8 +93,8 @@ function createId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-function addTask(title) {
-  state.tasks.unshift({ id: createId(), title, completed: false });
+function addTask(title, priority) {
+  state.tasks.unshift({ id: createId(), title, priority, completed: false });
   commit(`Task added: ${title}.`);
 }
 
@@ -100,13 +114,23 @@ function deleteTask(id) {
 
 /* Rendering */
 
+/* Active tasks come first, then higher priority. Ties keep newest first. */
+function compareTasks(a, b) {
+  return (
+    Number(a.completed) - Number(b.completed) ||
+    PRIORITIES.get(a.priority).rank - PRIORITIES.get(b.priority).rank
+  );
+}
+
 function getVisibleTasks() {
   const query = state.query.trim().toLowerCase();
-  return state.tasks.filter((task) => {
-    const matchesFilter =
-      state.filter === 'all' || task.completed === (state.filter === 'completed');
-    return matchesFilter && task.title.toLowerCase().includes(query);
-  });
+  return state.tasks
+    .filter((task) => {
+      const matchesFilter =
+        state.filter === 'all' || task.completed === (state.filter === 'completed');
+      return matchesFilter && task.title.toLowerCase().includes(query);
+    })
+    .sort(compareTasks);
 }
 
 function createTaskElement(task) {
@@ -128,6 +152,10 @@ function createTaskElement(task) {
   title.className = 'task__title';
   title.textContent = task.title;
 
+  const badge = document.createElement('span');
+  badge.className = `badge badge--${task.priority}`;
+  badge.textContent = PRIORITIES.get(task.priority).label;
+
   const deleteButton = document.createElement('button');
   deleteButton.type = 'button';
   deleteButton.className = 'button button--danger';
@@ -136,7 +164,7 @@ function createTaskElement(task) {
   deleteButton.setAttribute('aria-label', `Delete ${task.title}`);
 
   label.append(checkbox, title);
-  item.append(label, deleteButton);
+  item.append(label, badge, deleteButton);
   return item;
 }
 
@@ -197,7 +225,7 @@ elements.form.addEventListener('submit', (event) => {
   event.preventDefault();
   const title = elements.titleInput.value.trim();
   if (!title) return;
-  addTask(title);
+  addTask(title, elements.priorityInput.value);
   elements.form.reset();
   elements.titleInput.focus();
 });
