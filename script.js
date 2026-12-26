@@ -18,6 +18,7 @@ const elements = {
   completedCount: document.querySelector('#completed-count'),
   form: document.querySelector('#task-form'),
   titleInput: document.querySelector('#task-title'),
+  titleError: document.querySelector('#title-error'),
   priorityInput: document.querySelector('#task-priority'),
   search: document.querySelector('#search'),
   filters: document.querySelector('#filters'),
@@ -88,6 +89,20 @@ function commit(message) {
 }
 
 /* Task actions */
+
+function normalizeTitle(title) {
+  return title.trim().replace(/\s+/g, ' ');
+}
+
+/* Returns an error message, or an empty string when the title is valid. */
+function validateTitle(title) {
+  if (!title) return 'Enter a task title.';
+  const isDuplicate = state.tasks.some(
+    (task) =>
+      !task.completed && normalizeTitle(task.title).toLowerCase() === title.toLowerCase(),
+  );
+  return isDuplicate ? 'You already have an active task with this title.' : '';
+}
 
 function createId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -206,6 +221,11 @@ function render() {
   }
 }
 
+function showTitleError(message) {
+  elements.titleError.textContent = message;
+  elements.titleInput.setAttribute('aria-invalid', String(Boolean(message)));
+}
+
 /* Theme */
 
 function applyTheme(theme) {
@@ -223,12 +243,19 @@ function getInitialTheme() {
 
 elements.form.addEventListener('submit', (event) => {
   event.preventDefault();
-  const title = elements.titleInput.value.trim();
-  if (!title) return;
+  const title = normalizeTitle(elements.titleInput.value);
+  const error = validateTitle(title);
+  showTitleError(error);
+  if (error) {
+    elements.titleInput.focus();
+    return;
+  }
   addTask(title, elements.priorityInput.value);
   elements.form.reset();
   elements.titleInput.focus();
 });
+
+elements.titleInput.addEventListener('input', () => showTitleError(''));
 
 elements.list.addEventListener('change', (event) => {
   const item = event.target.closest('.task');
