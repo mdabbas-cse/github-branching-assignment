@@ -10,6 +10,7 @@
   --on-primary: #ffffff;
   --success: #1a7544;
   --danger: #b42828;
+  --warning: #855000;
   --radius: 12px;
 }
 
@@ -25,6 +26,7 @@
   --on-primary: #11151f;
   --success: #6fd49c;
   --danger: #ff9c9c;
+  --warning: #f3c063;
 }
 
 * {
@@ -209,7 +211,8 @@ select {
   font-weight: 600;
 }
 
-.field input {
+.field input,
+.field select {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
@@ -217,6 +220,21 @@ select {
   color: var(--text);
   border: 1px solid var(--control-border);
   border-radius: 8px;
+}
+
+.field input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.field-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
+.field-error:empty {
+  display: none;
 }
 
 .filters {
@@ -283,6 +301,27 @@ select {
   text-decoration: line-through;
 }
 
+.badge {
+  flex: none;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.badge--high {
+  color: var(--danger);
+}
+
+.badge--medium {
+  color: var(--warning);
+}
+
+.badge--low {
+  color: var(--success);
+}
+
 .empty-state {
   padding: 2rem 1rem;
   color: var(--muted);
@@ -291,6 +330,10 @@ select {
 
 .empty-state p {
   margin: 0;
+}
+
+.empty-state .button {
+  margin-top: 1rem;
 }
 
 .empty-state .empty-state__title {
@@ -317,5 +360,28 @@ select {
 
   .summary__card dd {
     font-size: 1.5rem;
+  }
+
+  .field,
+  .task-form .button {
+    width: 100%;
+  }
+
+  .task {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 0.5rem;
+  }
+
+  .task .button {
+    padding-inline: 0.75rem;
+  }
+
+  .task__label {
+    flex-basis: 100%;
+  }
+
+  .task .badge {
+    margin-left: 2rem;
   }
 }

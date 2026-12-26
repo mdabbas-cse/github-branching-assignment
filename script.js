@@ -3,6 +3,14 @@
 const TASKS_KEY = 'task-dashboard.tasks';
 const THEME_KEY = 'task-dashboard.theme';
 
+// Lower rank sorts first.
+const PRIORITIES = new Map([
+  ['high', { label: 'High priority', rank: 0 }],
+  ['medium', { label: 'Medium priority', rank: 1 }],
+  ['low', { label: 'Low priority', rank: 2 }],
+]);
+const DEFAULT_PRIORITY = 'medium';
+
 const elements = {
   themeToggle: document.querySelector('#theme-toggle'),
   totalCount: document.querySelector('#total-count'),
@@ -10,19 +18,24 @@ const elements = {
   completedCount: document.querySelector('#completed-count'),
   form: document.querySelector('#task-form'),
   titleInput: document.querySelector('#task-title'),
+  titleError: document.querySelector('#title-error'),
+  priorityInput: document.querySelector('#task-priority'),
   search: document.querySelector('#search'),
+  priorityFilter: document.querySelector('#priority-filter'),
   filters: document.querySelector('#filters'),
   tasksHeading: document.querySelector('#tasks-heading'),
   list: document.querySelector('#task-list'),
   emptyState: document.querySelector('#empty-state'),
   emptyTitle: document.querySelector('#empty-title'),
   emptyMessage: document.querySelector('#empty-message'),
+  clearFilters: document.querySelector('#clear-filters'),
   status: document.querySelector('#status'),
 };
 
 const state = {
   tasks: loadTasks(),
   filter: 'all',
+  priorityFilter: 'all',
   query: '',
 };
 
@@ -55,10 +68,15 @@ function isValidTask(task) {
   );
 }
 
+/* Tasks saved before priorities existed fall back to the default priority. */
+function normalizeTask(task) {
+  return PRIORITIES.has(task.priority) ? task : { ...task, priority: DEFAULT_PRIORITY };
+}
+
 function loadTasks() {
   try {
     const stored = JSON.parse(readStorage(TASKS_KEY));
-    return Array.isArray(stored) ? stored.filter(isValidTask) : [];
+    return Array.isArray(stored) ? stored.filter(isValidTask).map(normalizeTask) : [];
   } catch {
     return [];
   }
@@ -75,12 +93,26 @@ function commit(message) {
 
 /* Task actions */
 
+function normalizeTitle(title) {
+  return title.trim().replace(/\s+/g, ' ');
+}
+
+/* Returns an error message, or an empty string when the title is valid. */
+function validateTitle(title) {
+  if (!title) return 'Enter a task title.';
+  const isDuplicate = state.tasks.some(
+    (task) =>
+      !task.completed && normalizeTitle(task.title).toLowerCase() === title.toLowerCase(),
+  );
+  return isDuplicate ? 'You already have an active task with this title.' : '';
+}
+
 function createId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-function addTask(title) {
-  state.tasks.unshift({ id: createId(), title, completed: false });
+function addTask(title, priority) {
+  state.tasks.unshift({ id: createId(), title, priority, completed: false });
   commit(`Task added: ${title}.`);
 }
 
@@ -100,13 +132,25 @@ function deleteTask(id) {
 
 /* Rendering */
 
+/* Active tasks come first, then higher priority. Ties keep newest first. */
+function compareTasks(a, b) {
+  return (
+    Number(a.completed) - Number(b.completed) ||
+    PRIORITIES.get(a.priority).rank - PRIORITIES.get(b.priority).rank
+  );
+}
+
 function getVisibleTasks() {
   const query = state.query.trim().toLowerCase();
-  return state.tasks.filter((task) => {
-    const matchesFilter =
-      state.filter === 'all' || task.completed === (state.filter === 'completed');
-    return matchesFilter && task.title.toLowerCase().includes(query);
-  });
+  return state.tasks
+    .filter((task) => {
+      const matchesFilter =
+        state.filter === 'all' || task.completed === (state.filter === 'completed');
+      const matchesPriority =
+        state.priorityFilter === 'all' || task.priority === state.priorityFilter;
+      return matchesFilter && matchesPriority && task.title.toLowerCase().includes(query);
+    })
+    .sort(compareTasks);
 }
 
 function createTaskElement(task) {
@@ -128,6 +172,10 @@ function createTaskElement(task) {
   title.className = 'task__title';
   title.textContent = task.title;
 
+  const badge = document.createElement('span');
+  badge.className = `badge badge--${task.priority}`;
+  badge.textContent = PRIORITIES.get(task.priority).label;
+
   const deleteButton = document.createElement('button');
   deleteButton.type = 'button';
   deleteButton.className = 'button button--danger';
@@ -136,7 +184,7 @@ function createTaskElement(task) {
   deleteButton.setAttribute('aria-label', `Delete ${task.title}`);
 
   label.append(checkbox, title);
-  item.append(label, deleteButton);
+  item.append(label, badge, deleteButton);
   return item;
 }
 
@@ -144,7 +192,7 @@ function getEmptyState() {
   if (state.tasks.length === 0) {
     return ['No tasks yet', 'Add your first task using the form above.'];
   }
-  if (state.query.trim()) {
+  if (state.query.trim() || state.priorityFilter !== 'all') {
     return ['No matching tasks', 'Try a different search or filter.'];
   }
   if (state.filter === 'active') {
@@ -171,11 +219,17 @@ function render() {
     const [title, message] = getEmptyState();
     elements.emptyTitle.textContent = title;
     elements.emptyMessage.textContent = message;
+    elements.clearFilters.hidden = state.tasks.length === 0;
   }
 
   for (const button of elements.filters.querySelectorAll('[data-filter]')) {
     button.setAttribute('aria-pressed', String(button.dataset.filter === state.filter));
   }
+}
+
+function showTitleError(message) {
+  elements.titleError.textContent = message;
+  elements.titleInput.setAttribute('aria-invalid', String(Boolean(message)));
 }
 
 /* Theme */
@@ -195,12 +249,19 @@ function getInitialTheme() {
 
 elements.form.addEventListener('submit', (event) => {
   event.preventDefault();
-  const title = elements.titleInput.value.trim();
-  if (!title) return;
-  addTask(title);
+  const title = normalizeTitle(elements.titleInput.value);
+  const error = validateTitle(title);
+  showTitleError(error);
+  if (error) {
+    elements.titleInput.focus();
+    return;
+  }
+  addTask(title, elements.priorityInput.value);
   elements.form.reset();
   elements.titleInput.focus();
 });
+
+elements.titleInput.addEventListener('input', () => showTitleError(''));
 
 elements.list.addEventListener('change', (event) => {
   const item = event.target.closest('.task');
@@ -223,6 +284,21 @@ elements.list.addEventListener('click', (event) => {
 elements.search.addEventListener('input', () => {
   state.query = elements.search.value;
   render();
+});
+
+elements.priorityFilter.addEventListener('change', () => {
+  state.priorityFilter = elements.priorityFilter.value;
+  render();
+});
+
+elements.clearFilters.addEventListener('click', () => {
+  state.filter = 'all';
+  state.priorityFilter = 'all';
+  state.query = '';
+  elements.search.value = '';
+  elements.priorityFilter.value = 'all';
+  render();
+  elements.search.focus();
 });
 
 elements.filters.addEventListener('click', (event) => {
