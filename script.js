@@ -1,0 +1,242 @@
+'use strict';
+
+const TASKS_KEY = 'task-dashboard.tasks';
+const THEME_KEY = 'task-dashboard.theme';
+
+const elements = {
+  themeToggle: document.querySelector('#theme-toggle'),
+  totalCount: document.querySelector('#total-count'),
+  activeCount: document.querySelector('#active-count'),
+  completedCount: document.querySelector('#completed-count'),
+  form: document.querySelector('#task-form'),
+  titleInput: document.querySelector('#task-title'),
+  search: document.querySelector('#search'),
+  filters: document.querySelector('#filters'),
+  tasksHeading: document.querySelector('#tasks-heading'),
+  list: document.querySelector('#task-list'),
+  emptyState: document.querySelector('#empty-state'),
+  emptyTitle: document.querySelector('#empty-title'),
+  emptyMessage: document.querySelector('#empty-message'),
+  status: document.querySelector('#status'),
+};
+
+const state = {
+  tasks: loadTasks(),
+  filter: 'all',
+  query: '',
+};
+
+/* Storage: every access is guarded because browsers can block localStorage. */
+
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isValidTask(task) {
+  return (
+    task !== null &&
+    typeof task === 'object' &&
+    typeof task.id === 'string' &&
+    typeof task.title === 'string' &&
+    typeof task.completed === 'boolean'
+  );
+}
+
+function loadTasks() {
+  try {
+    const stored = JSON.parse(readStorage(TASKS_KEY));
+    return Array.isArray(stored) ? stored.filter(isValidTask) : [];
+  } catch {
+    return [];
+  }
+}
+
+/* Saves and re-renders, then announces the change to screen readers. */
+function commit(message) {
+  const saved = writeStorage(TASKS_KEY, JSON.stringify(state.tasks));
+  render();
+  elements.status.textContent = saved
+    ? message
+    : `${message} It could not be saved in this browser.`;
+}
+
+/* Task actions */
+
+function createId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function addTask(title) {
+  state.tasks.unshift({ id: createId(), title, completed: false });
+  commit(`Task added: ${title}.`);
+}
+
+function setTaskCompleted(id, completed) {
+  const task = state.tasks.find((item) => item.id === id);
+  if (!task) return;
+  task.completed = completed;
+  commit(`Task marked as ${completed ? 'completed' : 'active'}: ${task.title}.`);
+}
+
+function deleteTask(id) {
+  const task = state.tasks.find((item) => item.id === id);
+  if (!task) return;
+  state.tasks = state.tasks.filter((item) => item.id !== id);
+  commit(`Task deleted: ${task.title}.`);
+}
+
+/* Rendering */
+
+function getVisibleTasks() {
+  const query = state.query.trim().toLowerCase();
+  return state.tasks.filter((task) => {
+    const matchesFilter =
+      state.filter === 'all' || task.completed === (state.filter === 'completed');
+    return matchesFilter && task.title.toLowerCase().includes(query);
+  });
+}
+
+function createTaskElement(task) {
+  const item = document.createElement('li');
+  item.className = 'task';
+  item.classList.toggle('task--completed', task.completed);
+  item.dataset.id = task.id;
+
+  const label = document.createElement('label');
+  label.className = 'task__label';
+
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.className = 'task__checkbox';
+  checkbox.checked = task.completed;
+
+  // textContent keeps user input from being parsed as HTML.
+  const title = document.createElement('span');
+  title.className = 'task__title';
+  title.textContent = task.title;
+
+  const deleteButton = document.createElement('button');
+  deleteButton.type = 'button';
+  deleteButton.className = 'button button--danger';
+  deleteButton.dataset.action = 'delete';
+  deleteButton.textContent = 'Delete';
+  deleteButton.setAttribute('aria-label', `Delete ${task.title}`);
+
+  label.append(checkbox, title);
+  item.append(label, deleteButton);
+  return item;
+}
+
+function getEmptyState() {
+  if (state.tasks.length === 0) {
+    return ['No tasks yet', 'Add your first task using the form above.'];
+  }
+  if (state.query.trim()) {
+    return ['No matching tasks', 'Try a different search or filter.'];
+  }
+  if (state.filter === 'active') {
+    return ['No active tasks', 'Everything is completed.'];
+  }
+  return ['No completed tasks', 'Tasks you complete will appear here.'];
+}
+
+function renderSummary() {
+  const completed = state.tasks.filter((task) => task.completed).length;
+  elements.totalCount.textContent = state.tasks.length;
+  elements.activeCount.textContent = state.tasks.length - completed;
+  elements.completedCount.textContent = completed;
+}
+
+function render() {
+  const visibleTasks = getVisibleTasks();
+  renderSummary();
+  elements.list.replaceChildren(...visibleTasks.map(createTaskElement));
+  elements.list.hidden = visibleTasks.length === 0;
+  elements.emptyState.hidden = visibleTasks.length > 0;
+
+  if (visibleTasks.length === 0) {
+    const [title, message] = getEmptyState();
+    elements.emptyTitle.textContent = title;
+    elements.emptyMessage.textContent = message;
+  }
+
+  for (const button of elements.filters.querySelectorAll('[data-filter]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.filter === state.filter));
+  }
+}
+
+/* Theme */
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  elements.themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+}
+
+function getInitialTheme() {
+  const stored = readStorage(THEME_KEY);
+  if (stored === 'dark' || stored === 'light') return stored;
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/* Events */
+
+elements.form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const title = elements.titleInput.value.trim();
+  if (!title) return;
+  addTask(title);
+  elements.form.reset();
+  elements.titleInput.focus();
+});
+
+elements.list.addEventListener('change', (event) => {
+  const item = event.target.closest('.task');
+  if (!item) return;
+  const { id } = item.dataset;
+  setTaskCompleted(id, event.target.checked);
+
+  // Rendering replaces the list, so put keyboard focus back where it was.
+  const checkbox = elements.list.querySelector(`[data-id="${CSS.escape(id)}"] input`);
+  (checkbox ?? elements.tasksHeading).focus();
+});
+
+elements.list.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-action="delete"]');
+  if (!button) return;
+  deleteTask(button.closest('.task').dataset.id);
+  elements.tasksHeading.focus();
+});
+
+elements.search.addEventListener('input', () => {
+  state.query = elements.search.value;
+  render();
+});
+
+elements.filters.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-filter]');
+  if (!button) return;
+  state.filter = button.dataset.filter;
+  render();
+});
+
+elements.themeToggle.addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(theme);
+  writeStorage(THEME_KEY, theme);
+});
+
+applyTheme(getInitialTheme());
+render();
