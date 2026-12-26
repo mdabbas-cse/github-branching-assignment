@@ -21,18 +21,21 @@ const elements = {
   titleError: document.querySelector('#title-error'),
   priorityInput: document.querySelector('#task-priority'),
   search: document.querySelector('#search'),
+  priorityFilter: document.querySelector('#priority-filter'),
   filters: document.querySelector('#filters'),
   tasksHeading: document.querySelector('#tasks-heading'),
   list: document.querySelector('#task-list'),
   emptyState: document.querySelector('#empty-state'),
   emptyTitle: document.querySelector('#empty-title'),
   emptyMessage: document.querySelector('#empty-message'),
+  clearFilters: document.querySelector('#clear-filters'),
   status: document.querySelector('#status'),
 };
 
 const state = {
   tasks: loadTasks(),
   filter: 'all',
+  priorityFilter: 'all',
   query: '',
 };
 
@@ -143,7 +146,9 @@ function getVisibleTasks() {
     .filter((task) => {
       const matchesFilter =
         state.filter === 'all' || task.completed === (state.filter === 'completed');
-      return matchesFilter && task.title.toLowerCase().includes(query);
+      const matchesPriority =
+        state.priorityFilter === 'all' || task.priority === state.priorityFilter;
+      return matchesFilter && matchesPriority && task.title.toLowerCase().includes(query);
     })
     .sort(compareTasks);
 }
@@ -187,7 +192,7 @@ function getEmptyState() {
   if (state.tasks.length === 0) {
     return ['No tasks yet', 'Add your first task using the form above.'];
   }
-  if (state.query.trim()) {
+  if (state.query.trim() || state.priorityFilter !== 'all') {
     return ['No matching tasks', 'Try a different search or filter.'];
   }
   if (state.filter === 'active') {
@@ -214,6 +219,7 @@ function render() {
     const [title, message] = getEmptyState();
     elements.emptyTitle.textContent = title;
     elements.emptyMessage.textContent = message;
+    elements.clearFilters.hidden = state.tasks.length === 0;
   }
 
   for (const button of elements.filters.querySelectorAll('[data-filter]')) {
@@ -278,6 +284,21 @@ elements.list.addEventListener('click', (event) => {
 elements.search.addEventListener('input', () => {
   state.query = elements.search.value;
   render();
+});
+
+elements.priorityFilter.addEventListener('change', () => {
+  state.priorityFilter = elements.priorityFilter.value;
+  render();
+});
+
+elements.clearFilters.addEventListener('click', () => {
+  state.filter = 'all';
+  state.priorityFilter = 'all';
+  state.query = '';
+  elements.search.value = '';
+  elements.priorityFilter.value = 'all';
+  render();
+  elements.search.focus();
 });
 
 elements.filters.addEventListener('click', (event) => {

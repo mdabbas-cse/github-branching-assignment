@@ -332,6 +332,10 @@ select {
   margin: 0;
 }
 
+.empty-state .button {
+  margin-top: 1rem;
+}
+
 .empty-state .empty-state__title {
   color: var(--text);
   font-weight: 600;
@@ -366,6 +370,11 @@ select {
   .task {
     flex-wrap: wrap;
     justify-content: space-between;
+    gap: 0 0.5rem;
+  }
+
+  .task .button {
+    padding-inline: 0.75rem;
   }
 
   .task__label {
