@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A simple task management dashboard that stores tasks in your browser.">
+  <title>Task Management Dashboard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="header">
+    <div class="container header__inner">
+      <div>
+        <h1 class="header__title">Task Dashboard</h1>
+        <p class="header__subtitle">Plan, track and finish your work.</p>
+      </div>
+      <button type="button" class="button button--ghost" id="theme-toggle" aria-pressed="false">Dark mode</button>
+    </div>
+  </header>
+
+  <main class="container main" id="main" tabindex="-1">
+    <section aria-labelledby="summary-heading">
+      <h2 class="visually-hidden" id="summary-heading">Task summary</h2>
+      <dl class="summary">
+        <div class="card summary__card">
+          <dt>Total tasks</dt>
+          <dd id="total-count">0</dd>
+        </div>
+        <div class="card summary__card summary__card--active">
+          <dt>Active</dt>
+          <dd id="active-count">0</dd>
+        </div>
+        <div class="card summary__card summary__card--completed">
+          <dt>Completed</dt>
+          <dd id="completed-count">0</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="card" aria-labelledby="add-heading">
+      <h2 class="section-title" id="add-heading">Add a task</h2>
+      <form class="task-form" id="task-form">
+        <div class="field field--grow">
+          <label for="task-title">Task title</label>
+          <input type="text" id="task-title" maxlength="120" autocomplete="off" required>
+        </div>
+        <button type="submit" class="button button--primary">Add task</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="tasks-heading">
+      <h2 class="section-title" id="tasks-heading" tabindex="-1">Your tasks</h2>
+      <div class="toolbar">
+        <div class="field field--grow">
+          <label for="search">Search tasks</label>
+          <input type="search" id="search" autocomplete="off">
+        </div>
+        <div class="filters" id="filters" role="group" aria-label="Filter tasks by status">
+          <button type="button" class="filter" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="filter" data-filter="active" aria-pressed="false">Active</button>
+          <button type="button" class="filter" data-filter="completed" aria-pressed="false">Completed</button>
+        </div>
+      </div>
+      <ul class="task-list" id="task-list"></ul>
+      <div class="empty-state" id="empty-state" hidden>
+        <p class="empty-state__title" id="empty-title"></p>
+        <p id="empty-message"></p>
+      </div>
+    </section>
+
+    <p class="visually-hidden" id="status" role="status"></p>
+  </main>
+
+  <noscript><p class="container">This dashboard needs JavaScript to run.</p></noscript>
+</body>
+</html>
